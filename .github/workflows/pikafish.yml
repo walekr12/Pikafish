@@ -5,6 +5,9 @@ on:
     branches:
       - master
 
+permissions:
+  contents: write
+
 jobs:
   Pikafish-x86-64:
     name: ${{ matrix.config.name }}
@@ -175,3 +178,26 @@ jobs:
             Copying.txt
             README.md
             Top CPU Contributors.txt
+
+      - name: Package release assets
+        run: |
+          mkdir release
+          zip -r release/Pikafish-Windows.zip Windows
+          zip -r release/Pikafish-Linux.zip Linux
+          zip -r release/Pikafish-MacOS.zip MacOS
+          zip -r release/Pikafish-Android.zip Android
+          zip -r release/Pikafish-Wiki.zip Wiki
+          zip -r release/Pikafish.zip Windows Linux MacOS Android Wiki AUTHORS CONTRIBUTING.md Copying.txt README.md "Top CPU Contributors.txt"
+
+      - name: Publish latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git tag -f latest "$GITHUB_SHA"
+          git push origin refs/tags/latest --force
+          if gh release view latest >/dev/null 2>&1; then
+            gh release edit latest --title "Latest Pikafish build" --notes "Automated build from $GITHUB_SHA" --target "$GITHUB_SHA"
+          else
+            gh release create latest --title "Latest Pikafish build" --notes "Automated build from $GITHUB_SHA" --target "$GITHUB_SHA"
+          fi
+          gh release upload latest release/*.zip --clobber
